@@ -2,6 +2,8 @@
 
 DjK Wayther is a weather-aware trip planner for motorcycles, cars, bicycles, and walking journeys. It follows a route from start to finish, matching forecast data to the estimated arrival time at each location instead of presenting one forecast for the entire trip.
 
+Live: https://wayther-five.vercel.app/
+
 ## Core capabilities
 
 - **Journey construction:** Choose motorcycle, car, bicycle, or walking travel, search places through Photon, and calculate routes with OSRM profiles. Valhalla provides another option for trips that need to bypass motorways, toll roads, or ferries. Add intermediate stops, move waypoints on the map, schedule breaks, or plan several travel days with overnight locations.
