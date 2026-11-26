@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#e9e9e5" />
+    <script>
+      // Theme before the first paint: the choice saved by ui/theme.ts, else the system's.
+      (function () {
+        var c;
+        try {
+          c = localStorage.getItem("DjK Wayther.theme");
+        } catch (e) {}
+        var dark = c === "dark" || (c !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+        if (dark) document.querySelector('meta[name="theme-color"]').content = "#0e0f11";
+      })();
+    </script>
+    <title>DjK Wayther · Route weather</title>
+    <!-- The base map's style, tiles and fonts come from Stadia: open the connection early. -->
+    <link rel="preconnect" href="https://tiles.stadiamaps.com" crossorigin />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
+  </head>
+  <body>
+    <div id="map" role="region" aria-label="Map" data-t-aria="map"></div>
+    <p id="hero" class="hero" hidden><span data-t="hero1">The road ahead,</span> <span data-t="hero2">before you ride.</span></p>
+    <div id="layers-panel" class="layers-panel" role="dialog" aria-label="Layers" data-t-aria="layers" hidden></div>
+    <div id="measure" class="measure-card" role="status" hidden>
+      <div><strong class="measure-total"></strong><span class="measure-count"></span></div>
+      <button type="button" class="measure-clear button-secondary" data-t="measureClear">Clear</button>
+      <button type="button" class="measure-close icon-btn" aria-label="Close the ruler" data-t-aria="measureClose"></button>
+    </div>
+
+    <main id="sheet" class="sheet" aria-label="Route panel" data-t-aria="sheet">
+      <button type="button" id="sheet-toggle" class="sheet-grabber" aria-controls="sheet-body" aria-expanded="false">
+        <span class="sr-only">Expand the panel</span>
+      </button>
+      <div id="sheet-body" class="sheet-body">
+        <header class="brand">
+          <button type="button" id="sheet-back" class="icon-btn sheet-back" aria-label="Back to the map" title="Back to the map" data-t-aria="back" data-t-title="back"></button>
+          <img class="brand-logo" src="./djk-wayther-logo.png" alt="DjK Wayther" />
+          <button type="button" id="settings-open" class="icon-btn settings-btn" aria-label="Settings" title="Settings" aria-expanded="false" data-t-aria="settings" data-t-title="settings"></button>
+        </header>
+
+        <div class="trip">
+          <ol id="stops" class="trip-stops"></ol>
+          <button type="button" id="swap" class="icon-btn trip-swap" aria-label="Swap start and destination" title="Swap start and destination" data-t-aria="swap" data-t-title="swap" hidden></button>
+          <button type="button" id="add-via" class="trip-add"><span data-t="addStop">Add stop</span></button>
+        </div>
+        <p class="hint" data-t="hint">Search an address or tap the map. Right click or long press: directions menu. Drag a stop's marker to reorder.</p>
+        <p id="status" role="status" aria-live="polite"></p>
+        <section id="recent" aria-label="Recent routes" data-t-aria="recent"></section>
+
+        <section id="summary" aria-live="polite"></section>
+        <section id="changes" aria-label="Changes since your last look" data-t-aria="changes" aria-live="polite"></section>
+        <section id="weather" aria-label="Weather along the route" data-t-aria="weather"></section>
+        <div id="share" class="share-row" hidden>
+          <button type="button" id="live-start" class="button-primary" data-t="liveStart">Start ride</button>
+          <button type="button" id="copy-link" class="icon-btn share-link" aria-label="Copy link" title="Copy link" data-t-aria="copyLink" data-t-title="copyLink"></button>
+          <span id="copy-status" role="status"></span>
+        </div>
+        <section id="warnings" aria-label="Warnings" data-t-aria="warnings"></section>
+        <section id="clothing" aria-label="Clothing and gear" data-t-aria="clothing"></section>
+        <section id="profile" class="profile" aria-label="Height along the route" data-t-aria="profile"></section>
+        <ul id="routes" class="route-options" aria-label="Routes" data-t-aria="routes"></ul>
+
+        <form id="settings">
+          <h2 class="group-title" data-t="vehicle">Vehicle</h2>
+          <div id="vehicle" class="segmented" role="radiogroup" aria-label="Vehicle" data-t-aria="vehicle"></div>
+
+          <div id="settings-page" class="settings-page" hidden>
+          <h2 class="settings-title" data-t="settings">Settings</h2>
+          <h2 class="group-title" data-t="theme">Theme</h2>
+          <div class="group">
+            <div id="theme" class="segmented" role="radiogroup" aria-label="Theme" data-t-aria="theme">
+              <label><input type="radio" name="theme" value="system" /><span data-t="themeSystem">System</span></label>
+              <label><input type="radio" name="theme" value="light" /><span data-t="themeLight">Light</span></label>
+              <label><input type="radio" name="theme" value="dark" /><span data-t="themeDark">Dark</span></label>
+            </div>
+          </div>
+
+          <h2 class="group-title" data-t="mapLabels">Map labels</h2>
+          <div class="group" id="map-labels">
+            <label class="row"><span data-t="labelRoadNumbers">Road numbers</span> <input type="checkbox" name="map-label" value="roadNumbers" /></label>
+            <label class="row"><span data-t="labelRoadNames">Street and road names</span> <input type="checkbox" name="map-label" value="roadNames" /></label>
+            <label class="row"><span data-t="labelPlaces">Town, village and neighbourhood names</span> <input type="checkbox" name="map-label" value="places" /></label>
+            <label class="row"><span data-t="labelPois">Places of interest</span> <input type="checkbox" name="map-label" value="pois" /></label>
+            <p class="footnote" data-t="mapLabelsNote">For the Map layer. City names always show.</p>
+          </div>
+
+          <h2 class="group-title" data-t="language">Language</h2>
+          <div class="group">
+            <div id="lang" class="segmented" role="radiogroup" aria-label="Language" data-t-aria="language">
+              <label><input type="radio" name="lang" value="en" /><span lang="en">English</span></label>
+              <label><input type="radio" name="lang" value="ne" /><span lang="ne">नेपाली</span></label>
+            </div>
+          </div>
+
+          <h2 class="group-title" data-t="units">Units</h2>
+          <div class="group">
+            <div id="units" class="segmented" role="radiogroup" aria-label="Units" data-t-aria="units">
+              <label><input type="radio" name="units" value="metric" /><span data-t="metric">km, °C</span></label>
+              <label><input type="radio" name="units" value="imperial" /><span data-t="imperial">mi, °F</span></label>
+            </div>
+          </div>
+
+          <h2 class="group-title" data-t="routeOptions">Route options</h2>
+          <div class="group" id="avoid">
+            <label class="row" data-avoid="highways"><span data-t="avoidHighways">Avoid motorways</span> <input type="checkbox" name="avoid" value="highways" /></label>
+            <label class="row" data-avoid="tolls"><span data-t="avoidTolls">Avoid tolls</span> <input type="checkbox" name="avoid" value="tolls" /></label>
+            <label class="row" data-avoid="ferries"><span data-t="avoidFerries">Avoid ferries</span> <input type="checkbox" name="avoid" value="ferries" /></label>
+            <label class="row"
+              ><span data-t="fuelRange">Fuel range</span>
+              <span class="row-value"><input type="number" id="fuel-range" min="10" max="3000" step="10" placeholder="–" aria-describedby="fuel-range-note" /> <span data-unit="dist">km</span></span></label
+            >
+            <p class="footnote" id="fuel-range-note" data-t="fuelRangeNote">Filled in when a ride starts; the ride warns when fuel runs low.</p>
+          </div>
+
+          <h2 class="group-title" data-t="speed">Speed</h2>
+          <div class="group">
+            <div class="segmented" role="radiogroup" aria-label="Speed mode" data-t-aria="speedMode">
+              <label><input type="radio" name="speed-mode" value="average" checked /><span data-t="speedAverage">Average</span></label>
+              <label><input type="radio" name="speed-mode" value="road" /><span data-t="speedRoad">By road type</span></label>
+            </div>
+            <div id="speed-average">
+              <label class="row"><span data-t="averageSpeed">Average speed</span> <span class="row-value"><input type="number" id="kmh-average" step="1" /> <span data-t="kmh" data-unit="speed">km/h</span></span></label>
+            </div>
+            <div id="speed-road" hidden>
+              <label class="row"><span data-t="motorway">Motorway</span> <span class="row-value"><input type="number" id="kmh-motorway" step="1" /> <span data-t="kmh" data-unit="speed">km/h</span></span></label>
+              <label class="row"><span data-t="primary">Main road</span> <span class="row-value"><input type="number" id="kmh-primary" step="1" /> <span data-t="kmh" data-unit="speed">km/h</span></span></label>
+              <label class="row"><span data-t="urban">Town</span> <span class="row-value"><input type="number" id="kmh-urban" step="1" /> <span data-t="kmh" data-unit="speed">km/h</span></span></label>
+              <p class="footnote" data-t="roadTypeNote">The road type is guessed from the routing data.</p>
+            </div>
+          </div>
+
+          <h2 class="group-title" data-t="history">History</h2>
+          <div class="group">
+            <button type="button" id="clear-recent" class="row row-action" data-t="clearRecent">Clear recent routes</button>
+          </div>
+          <p class="footnote" id="clear-recent-note" role="status"></p>
+          </div>
+
+          <h2 class="group-title" data-t="departure">Departure</h2>
+          <div class="group">
+            <div class="segmented" role="radiogroup" aria-label="Departure time" data-t-aria="departureTime">
+              <label><input type="radio" name="depart" value="now" checked /><span data-t="now">Now</span></label>
+              <label><input type="radio" name="depart" value="at" /><span data-t="dateTime">Date and time</span></label>
+              <label><input type="radio" name="depart" value="best" /><span data-t="bestTime">Best time</span></label>
+            </div>
+            <input type="datetime-local" id="depart-at" aria-label="Departure date and time" data-t-aria="departureDateTime" hidden />
+            <div id="depart-best" hidden></div>
+            <label id="depart-scrub" class="depart-scrub" hidden
+              ><span id="depart-scrub-text" class="depart-scrub-text"></span>
+              <input type="range" id="depart-slider" aria-label="Move the departure" data-t-aria="departureSlider"
+            /></label>
+          </div>
+        </form>
+
+        <section id="breaks-panel">
+          <h2 class="group-title" data-t="breaks">Breaks</h2>
+          <div class="group">
+            <ol id="breaks" class="break-list"></ol>
+            <p class="footnote" data-t="breaksHint">Before the route appears, use the map menu to queue a break; afterward, tap the route to add one.</p>
+            <form id="auto-breaks" class="auto-breaks">
+              <span data-t="every">Every</span>
+              <input type="number" id="auto-every" min="1" step="1" required aria-label="Automatic break interval" data-t-aria="autoEvery" />
+              <select id="auto-unit" aria-label="Interval unit" data-t-aria="autoUnit">
+                <option value="km" data-t="autoKm" data-unit="dist">km</option>
+                <option value="min" data-t="autoMin">min of riding</option>
+              </select>
+              <span class="nowrap"
+                ><input type="number" id="auto-duration" list="break-presets" required aria-label="Automatic break length (min)" data-t-aria="autoDuration" />
+                <span data-t="minBreak">min break</span></span
+              >
+              <button type="submit" class="button-secondary" data-t="autoAdd">Add automatic breaks</button>
+            </form>
+          </div>
+          <datalist id="break-presets"></datalist>
+        </section>
+        <button type="button" id="plan-trip" class="button-primary plan-trip" data-t="planRoute">OK</button>
+      </div>
+    </main>
+    <section id="live" class="live" hidden aria-label="Live mode" data-t-aria="live">
+      <div class="live-top">
+        <button type="button" id="live-sound" class="live-btn" aria-pressed="false"></button>
+        <button type="button" id="live-sun" class="live-btn" aria-pressed="false" title="High contrast for sunlight" data-t="liveSun" data-t-title="liveSunTitle">Sun</button>
+        <button type="button" id="live-end" class="live-btn live-end" data-t="liveEnd">End</button>
+      </div>
+      <div id="live-alert" class="live-alert" role="alert" hidden>
+        <span id="live-alert-text"></span>
+        <button type="button" id="live-alert-close" class="live-btn" data-t="ok">OK</button>
+      </div>
+      <div id="live-fuel" class="live-alert" role="alert" hidden>
+        <span id="live-fuel-text"></span>
+        <button type="button" id="live-refuel" class="live-btn" data-t="refuel">Filled up</button>
+      </div>
+      <div id="live-next" class="live-next" aria-live="polite"></div>
+      <div class="live-main">
+        <strong id="live-left">–</strong>
+        <span id="live-meta"></span>
+      </div>
+      <div id="live-weather" class="live-weather"></div>
+      <div id="live-off" class="live-off" hidden>
+        <span data-t="offRoute">You are off the route.</span>
+        <button type="button" id="live-reroute" class="button-primary" data-t="reroute">Plan again from here</button>
+      </div>
+      <p id="live-notes" class="live-notes" aria-live="polite"></p>
+      <button type="button" id="live-refresh" class="live-btn live-refresh" data-t="liveRefresh">Refresh weather now</button>
+    </section>
+    <dialog id="fuel-ask" class="fuel-ask" aria-labelledby="fuel-ask-title">
+      <form method="dialog">
+        <h2 id="fuel-ask-title" data-t="fuelAsk">How full is the tank?</h2>
+        <label class="fuel-ask-range"
+          ><span data-t="fuelAskRange">Range on a full tank</span>
+          <span class="row-value"><input type="number" id="fuel-ask-range" min="10" max="3000" step="10" required /> <span data-unit="dist">km</span></span></label
+        >
+        <div class="fuel-ask-levels">
+          <button value="1" class="button-secondary" data-t="fuelFull">Full</button>
+          <button value="0.75" class="button-secondary">¾</button>
+          <button value="0.5" class="button-secondary">½</button>
+          <button value="0.25" class="button-secondary">¼</button>
+        </div>
+        <button value="skip" class="fuel-ask-skip button-secondary" formnovalidate data-t="fuelSkip">Start without fuel warning</button>
+        <button value="" class="fuel-ask-cancel" formnovalidate data-t="cancel">Cancel</button>
+      </form>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

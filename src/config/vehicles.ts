@@ -1,0 +1,28 @@
+import type { RoadSpeeds, RoadTypeRules } from "../core/route/roadType";
+
+export type VehicleType = "motorcycle" | "car" | "bicycle" | "walking";
+
+export interface VehicleDefaults {
+  avgKmh: number;
+  roadKmh: RoadSpeeds;
+}
+
+export const VEHICLES: Record<VehicleType, VehicleDefaults> = {
+  motorcycle: { avgKmh: 80, roadKmh: { motorway: 110, primary: 80, urban: 40 } },
+  car: { avgKmh: 85, roadKmh: { motorway: 120, primary: 90, urban: 45 } },
+  bicycle: { avgKmh: 18, roadKmh: { motorway: 22, primary: 20, urban: 15 } },
+  walking: { avgKmh: 5, roadKmh: { motorway: 5, primary: 5, urban: 4.5 } },
+};
+
+export const DEFAULT_VEHICLE: VehicleType = "motorcycle";
+
+export const SPEED_LIMITS_KMH = { min: 1, max: 250 };
+
+
+export const ROAD_TYPE_RULES: RoadTypeRules = {
+  motorwayMinKmh: 90,
+  primaryMinKmh: 70,
+  motorwayRef: /^O-?\d/,
+  primaryRef: /^D-?\d/,
+};
+
