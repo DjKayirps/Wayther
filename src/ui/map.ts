@@ -31,7 +31,7 @@ const easeInOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 // Zoom levels are MapLibre's (512 px tiles): one less than Leaflet's or a raster tile's level.
-const START_VIEW = { center: [35, 39] as LngLatLike, zoom: 5 };
+const START_VIEW = { center: [84.124, 28.394] as LngLatLike, zoom: 5 };
 const LOCATE_ZOOM = 13;
 // Draw order of the DOM markers.
 const Z = { break: "1", stop: "2", measure: "3", weather: "4", label: "5", labelSelected: "6" };
