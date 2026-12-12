@@ -3,7 +3,7 @@ import { fromLonLat, type LatLon } from "../core/geo";
 import { getJson } from "./http";
 
 // Photon (komoot) is built for search-as-you-type; Nominatim's policy forbids client-side autocomplete.
-const BASE = "https://photon.komoot.io/api/";
+const BASE = "/api/photon";
 
 export interface Place {
   label: string;
@@ -23,11 +23,13 @@ export function placeLabel(p: Record<string, string | undefined>): string {
 
 // near: bias results towards the map centre, like a map app does.
 export async function searchPlaces(query: string, near?: LatLon): Promise<Place[]> {
-  const bias = near ? `&lat=${near.lat.toFixed(3)}&lon=${near.lon.toFixed(3)}` : "";
-  const language = encodeURIComponent(t.locale.split("-")[0]);
-  const url = `${BASE}?limit=5&lang=${language}&q=${encodeURIComponent(query)}${bias}`;
+  const params = new URLSearchParams({ kind: "search", limit: "5", lang: t.locale.split("-")[0], q: query });
+  if (near) {
+    params.set("lat", near.lat.toFixed(3));
+    params.set("lon", near.lon.toFixed(3));
+  }
   try {
-    const r = await getJson<PhotonResponse>(url);
+    const r = await getJson<PhotonResponse>(`${BASE}?${params}`);
     return r.features.map((f) => ({ label: placeLabel(f.properties), pos: fromLonLat(f.geometry.coordinates) }));
   } catch {
     throw new Error(t.errors.searchFailed);
@@ -37,10 +39,16 @@ export async function searchPlaces(query: string, near?: LatLon): Promise<Place[
 // The place nearest a point, within 10 km so a point in the fields still gets its village. Null
 // when there is nothing near or the request fails.
 async function reverse(pos: LatLon): Promise<Record<string, string | undefined> | null> {
-  const language = encodeURIComponent(t.locale.split("-")[0]);
-  const url = `${BASE.replace("/api/", "/reverse")}?limit=1&lang=${language}&radius=10&lat=${pos.lat.toFixed(5)}&lon=${pos.lon.toFixed(5)}`;
+  const params = new URLSearchParams({
+    kind: "reverse",
+    limit: "1",
+    lang: t.locale.split("-")[0],
+    radius: "10",
+    lat: pos.lat.toFixed(5),
+    lon: pos.lon.toFixed(5),
+  });
   try {
-    return (await getJson<PhotonResponse>(url)).features[0]?.properties ?? null;
+    return (await getJson<PhotonResponse>(`${BASE}?${params}`)).features[0]?.properties ?? null;
   } catch {
     return null;
   }
@@ -52,8 +60,7 @@ export async function reverseLabel(pos: LatLon): Promise<string | null> {
   return p ? placeLabel(p) || null : null;
 }
 
-// City of a place. In Türkiye Photon's city is the district and its state the province, the city
-// people name.
+
 export function cityOf(p: Record<string, string | undefined>): string | null {
   return (p.countrycode === "TR" ? (p.state ?? p.city) : (p.city ?? p.state)) ?? null;
 }
