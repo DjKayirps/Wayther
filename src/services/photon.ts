@@ -24,7 +24,8 @@ export function placeLabel(p: Record<string, string | undefined>): string {
 // near: bias results towards the map centre, like a map app does.
 export async function searchPlaces(query: string, near?: LatLon): Promise<Place[]> {
   const bias = near ? `&lat=${near.lat.toFixed(3)}&lon=${near.lon.toFixed(3)}` : "";
-  const url = `${BASE}?limit=5&lang=default&q=${encodeURIComponent(query)}${bias}`;
+  const language = encodeURIComponent(t.locale.split("-")[0]);
+  const url = `${BASE}?limit=5&lang=${language}&q=${encodeURIComponent(query)}${bias}`;
   try {
     const r = await getJson<PhotonResponse>(url);
     return r.features.map((f) => ({ label: placeLabel(f.properties), pos: fromLonLat(f.geometry.coordinates) }));
@@ -36,7 +37,8 @@ export async function searchPlaces(query: string, near?: LatLon): Promise<Place[
 // The place nearest a point, within 10 km so a point in the fields still gets its village. Null
 // when there is nothing near or the request fails.
 async function reverse(pos: LatLon): Promise<Record<string, string | undefined> | null> {
-  const url = `${BASE.replace("/api/", "/reverse")}?limit=1&lang=default&radius=10&lat=${pos.lat.toFixed(5)}&lon=${pos.lon.toFixed(5)}`;
+  const language = encodeURIComponent(t.locale.split("-")[0]);
+  const url = `${BASE.replace("/api/", "/reverse")}?limit=1&lang=${language}&radius=10&lat=${pos.lat.toFixed(5)}&lon=${pos.lon.toFixed(5)}`;
   try {
     return (await getJson<PhotonResponse>(url)).features[0]?.properties ?? null;
   } catch {

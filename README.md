@@ -21,9 +21,12 @@ You will need Node.js 22 or newer.
 ```sh
 npm install
 npm run dev
+npm run typecheck
 npm run build
 npm run test
 ```
+
+`npm run dev` starts the local Vite server. `npm run typecheck` checks TypeScript without emitting files, while `npm run build` creates the production bundle in `dist/`.
 
 ## Source map
 
